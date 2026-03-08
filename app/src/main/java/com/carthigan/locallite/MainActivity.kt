@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import com.carthigan.locallite.navigation.LocalLiteNavGraph
 import com.carthigan.locallite.ui.theme.LocalLiteTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             LocalLiteTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    // Navigation will go here later
+                    LocalLiteNavGraph()
                 }
             }
         }

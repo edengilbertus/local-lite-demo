@@ -5,9 +5,11 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.carthigan.locallite.ui.chat.ChatScreen
+import com.carthigan.locallite.ui.conversations.ConversationListScreen
+import com.carthigan.locallite.ui.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
-// Type-safe route definitions
 @Serializable
 object ConversationListRoute
 
@@ -26,16 +28,24 @@ fun LocalLiteNavGraph(
         startDestination = ConversationListRoute
     ) {
         composable<ConversationListRoute> {
-            // Placeholder — will be replaced in Task 13
-            androidx.compose.material3.Text("Conversation List")
+            ConversationListScreen(
+                onNavigateToChat = { conversationId ->
+                    navController.navigate(ChatRoute(conversationId))
+                },
+                onNavigateToSettings = {
+                    navController.navigate(SettingsRoute)
+                }
+            )
         }
         composable<ChatRoute> {
-            // Placeholder — will be replaced in Task 12
-            androidx.compose.material3.Text("Chat")
+            ChatScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
         composable<SettingsRoute> {
-            // Placeholder — will be replaced in Task 14
-            androidx.compose.material3.Text("Settings")
+            SettingsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

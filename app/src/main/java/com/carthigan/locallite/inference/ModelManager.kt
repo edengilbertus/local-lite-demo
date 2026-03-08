@@ -30,7 +30,8 @@ class ModelManager @Inject constructor(
     val currentModel: StateFlow<AppModel?> = _currentModel.asStateFlow()
 
     fun isModelDownloaded(model: AppModel): Boolean {
-        return File(modelsDir, model.fileName).exists()
+        return File(modelsDir, model.fileName).exists() &&
+                File(modelsDir, model.tokenizerFile).exists()
     }
 
     fun getDownloadedModels(): List<AppModel> {
@@ -85,6 +86,13 @@ class ModelManager @Inject constructor(
             releaseModel()
         }
         File(modelsDir, model.fileName).delete()
+        // Only delete tokenizer if no other downloaded model uses the same tokenizer file
+        val otherModelsUsingTokenizer = AppModel.entries
+            .filter { it != model && it.tokenizerFile == model.tokenizerFile }
+            .any { File(modelsDir, it.fileName).exists() }
+        if (!otherModelsUsingTokenizer) {
+            File(modelsDir, model.tokenizerFile).delete()
+        }
     }
 
     fun generate(prompt: String, maxTokens: Int): Flow<GenerationToken> {

@@ -90,7 +90,8 @@ class SettingsViewModel @Inject constructor(
             return
         }
 
-        val workRequest = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+        // Chain: download model file first, then tokenizer
+        val modelWorkRequest = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(
                 workDataOf(
                     ModelDownloadWorker.KEY_DOWNLOAD_URL to model.downloadUrl,
@@ -100,11 +101,21 @@ class SettingsViewModel @Inject constructor(
             .addTag("download_${model.name}")
             .build()
 
-        workManager.enqueueUniqueWork(
+        val tokenizerWorkRequest = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setInputData(
+                workDataOf(
+                    ModelDownloadWorker.KEY_DOWNLOAD_URL to model.tokenizerUrl,
+                    ModelDownloadWorker.KEY_FILE_NAME to model.tokenizerFile
+                )
+            )
+            .addTag("download_${model.name}_tokenizer")
+            .build()
+
+        workManager.beginUniqueWork(
             "download_${model.name}",
             ExistingWorkPolicy.KEEP,
-            workRequest
-        )
+            modelWorkRequest
+        ).then(tokenizerWorkRequest).enqueue()
 
         // Update UI to show downloading
         _uiState.update { state ->
@@ -114,15 +125,47 @@ class SettingsViewModel @Inject constructor(
             })
         }
 
-        // Observe download progress
+        // Observe model download progress (the large file)
         viewModelScope.launch {
-            workManager.getWorkInfoByIdFlow(workRequest.id).collect { workInfo ->
+            workManager.getWorkInfoByIdFlow(modelWorkRequest.id).collect { workInfo ->
                 when (workInfo?.state) {
                     WorkInfo.State.RUNNING -> {
                         val progress = workInfo.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0)
+                        // Model download is ~95% of work, tokenizer is tiny
+                        val scaledProgress = (progress * 0.95f).toInt()
                         _uiState.update { state ->
                             state.copy(models = state.models.map {
-                                if (it.model == model) it.copy(progress = progress)
+                                if (it.model == model) it.copy(progress = scaledProgress)
+                                else it
+                            })
+                        }
+                    }
+                    WorkInfo.State.FAILED -> {
+                        val error = workInfo.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                            ?: "Model download failed"
+                        _uiState.update { state ->
+                            state.copy(models = state.models.map {
+                                if (it.model == model) it.copy(
+                                    isDownloading = false,
+                                    error = error
+                                )
+                                else it
+                            })
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+
+        // Observe tokenizer download completion
+        viewModelScope.launch {
+            workManager.getWorkInfoByIdFlow(tokenizerWorkRequest.id).collect { workInfo ->
+                when (workInfo?.state) {
+                    WorkInfo.State.RUNNING -> {
+                        _uiState.update { state ->
+                            state.copy(models = state.models.map {
+                                if (it.model == model) it.copy(progress = 97)
                                 else it
                             })
                         }
@@ -141,7 +184,7 @@ class SettingsViewModel @Inject constructor(
                     }
                     WorkInfo.State.FAILED -> {
                         val error = workInfo.outputData.getString(ModelDownloadWorker.KEY_ERROR)
-                            ?: "Download failed"
+                            ?: "Tokenizer download failed"
                         _uiState.update { state ->
                             state.copy(models = state.models.map {
                                 if (it.model == model) it.copy(

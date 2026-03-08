@@ -1,5 +1,7 @@
 package com.carthigan.locallite.data.model
 
+private const val HF_BASE = "https://huggingface.co/larryliu0820"
+
 enum class AppModel(
     val displayName: String,
     val fileName: String,
@@ -7,34 +9,28 @@ enum class AppModel(
     val paramCount: String,
     val sizeOnDisk: String,
     val supportsVision: Boolean,
-    val downloadUrl: String
+    val downloadUrl: String,
+    val tokenizerUrl: String
 ) {
     QWEN3_0_6B(
         displayName = "Qwen 3 0.6B",
         fileName = "qwen3_0_6b.pte",
-        tokenizerFile = "qwen3_tokenizer.bin",
+        tokenizerFile = "tokenizer.json",
         paramCount = "0.6B",
-        sizeOnDisk = "~400 MB",
+        sizeOnDisk = "~492 MB",
         supportsVision = false,
-        downloadUrl = ""
+        downloadUrl = "$HF_BASE/Qwen3-0.6B-INT8-INT4-ExecuTorch-XNNPACK/resolve/main/model.pte",
+        tokenizerUrl = "$HF_BASE/Qwen3-0.6B-INT8-INT4-ExecuTorch-XNNPACK/resolve/main/tokenizer.json"
     ),
     QWEN3_1_7B(
         displayName = "Qwen 3 1.7B",
         fileName = "qwen3_1_7b.pte",
-        tokenizerFile = "qwen3_tokenizer.bin",
+        tokenizerFile = "tokenizer.json",
         paramCount = "1.7B",
-        sizeOnDisk = "~1.0 GB",
+        sizeOnDisk = "~1.3 GB",
         supportsVision = false,
-        downloadUrl = ""
-    ),
-    QWEN3_4B(
-        displayName = "Qwen 3 4B",
-        fileName = "qwen3_4b.pte",
-        tokenizerFile = "qwen3_tokenizer.bin",
-        paramCount = "4B",
-        sizeOnDisk = "~2.3 GB",
-        supportsVision = false,
-        downloadUrl = ""
+        downloadUrl = "$HF_BASE/Qwen3-1.7B-INT8-INT4-ExecuTorch-XNNPACK/resolve/main/model.pte",
+        tokenizerUrl = "$HF_BASE/Qwen3-1.7B-INT8-INT4-ExecuTorch-XNNPACK/resolve/main/tokenizer.json"
     );
 
     companion object {

@@ -90,7 +90,10 @@ class SettingsViewModel @Inject constructor(
             return
         }
 
-        // Chain: download model file first, then tokenizer
+        // Download model and tokenizer as independent work requests (not chained,
+        // because WorkManager's OverwritingInputMerger would overwrite KEY_FILE_NAME
+        // in the second worker with the first worker's output, causing the tokenizer
+        // to be saved with the wrong filename).
         val modelWorkRequest = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setInputData(
                 workDataOf(
@@ -111,11 +114,16 @@ class SettingsViewModel @Inject constructor(
             .addTag("download_${model.name}_tokenizer")
             .build()
 
-        workManager.beginUniqueWork(
+        workManager.enqueueUniqueWork(
             "download_${model.name}",
             ExistingWorkPolicy.KEEP,
             modelWorkRequest
-        ).then(tokenizerWorkRequest).enqueue()
+        )
+        workManager.enqueueUniqueWork(
+            "download_${model.name}_tokenizer",
+            ExistingWorkPolicy.KEEP,
+            tokenizerWorkRequest
+        )
 
         // Update UI to show downloading
         _uiState.update { state ->
@@ -125,19 +133,38 @@ class SettingsViewModel @Inject constructor(
             })
         }
 
+        // Track completion of both downloads
+        var modelDone = false
+        var tokenizerDone = false
+
         // Observe model download progress (the large file)
         viewModelScope.launch {
             workManager.getWorkInfoByIdFlow(modelWorkRequest.id).collect { workInfo ->
                 when (workInfo?.state) {
                     WorkInfo.State.RUNNING -> {
                         val progress = workInfo.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0)
-                        // Model download is ~95% of work, tokenizer is tiny
+                        // Model download is ~95% of total progress, tokenizer is tiny
                         val scaledProgress = (progress * 0.95f).toInt()
                         _uiState.update { state ->
                             state.copy(models = state.models.map {
                                 if (it.model == model) it.copy(progress = scaledProgress)
                                 else it
                             })
+                        }
+                    }
+                    WorkInfo.State.SUCCEEDED -> {
+                        modelDone = true
+                        if (tokenizerDone) {
+                            _uiState.update { state ->
+                                state.copy(models = state.models.map {
+                                    if (it.model == model) it.copy(
+                                        isDownloaded = true,
+                                        isDownloading = false,
+                                        progress = 100
+                                    )
+                                    else it
+                                })
+                            }
                         }
                     }
                     WorkInfo.State.FAILED -> {
@@ -171,15 +198,18 @@ class SettingsViewModel @Inject constructor(
                         }
                     }
                     WorkInfo.State.SUCCEEDED -> {
-                        _uiState.update { state ->
-                            state.copy(models = state.models.map {
-                                if (it.model == model) it.copy(
-                                    isDownloaded = true,
-                                    isDownloading = false,
-                                    progress = 100
-                                )
-                                else it
-                            })
+                        tokenizerDone = true
+                        if (modelDone) {
+                            _uiState.update { state ->
+                                state.copy(models = state.models.map {
+                                    if (it.model == model) it.copy(
+                                        isDownloaded = true,
+                                        isDownloading = false,
+                                        progress = 100
+                                    )
+                                    else it
+                                })
+                            }
                         }
                     }
                     WorkInfo.State.FAILED -> {
